@@ -26,7 +26,7 @@ class KeepSensitivityNumber : public number::Number, public Parented<c4001Compon
   void control(float value) override;
 };
 
-class TrigSensitivityNumber : public number::Number, public Parented<c4001Component> {  // ĞŞ¸ÄÕâÀï
+class TrigSensitivityNumber : public number::Number, public Parented<c4001Component> {
  protected:
   void control(float value) override;
 };

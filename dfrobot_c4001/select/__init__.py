@@ -18,7 +18,7 @@ CONFIG_SCHEMA = {
     cv.GenerateID(CONF_C4001_ID): cv.use_id(c4001Component),
     cv.Required(CONF_OPERATING_MODE): select.select_schema(
         C4001Select,
-        #entity_category=ENTITY_CATEGORY_CONFIG,
+        entity_category=ENTITY_CATEGORY_CONFIG,
     ),
 }
 
@@ -31,6 +31,4 @@ async def to_code(config):
             options=CONF_SELECTS,
         )
         await cg.register_parented(sel, config[CONF_C4001_ID])
-        # 给模式一个初始值
-        cg.add(sel.publish_state(CONF_SELECTS[1]))
         cg.add(c4001_component.set_operating_mode_select(sel))

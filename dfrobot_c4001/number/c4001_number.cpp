@@ -4,7 +4,7 @@
 namespace esphome {
 namespace dfrobot_c4001 {
 
-static const char *TAG = "dfrobot_c4001.number";
+static const char *TAG = "c4001.number";
 
 // -------- Min Range --------
 void MinRangeNumber::control(float value) {
@@ -18,7 +18,7 @@ void MinRangeNumber::control(float value) {
       this->publish_state(value);
     }else{
       ESP_LOGD(TAG, "Set min range to %.1f", min_range);
-      this->publish_state(min_range); // 再推正确的值
+      this->publish_state(min_range);
     }
   }
   
