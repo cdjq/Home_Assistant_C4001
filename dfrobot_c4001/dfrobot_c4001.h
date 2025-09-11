@@ -3,7 +3,7 @@
 #include "esphome/core/component.h"
 #include "esphome/components/uart/uart.h"
 #include <string>
-
+//#include "esphome/core/automation.h"
 #ifdef USE_BINARY_SENSOR
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #endif
@@ -61,6 +61,14 @@ enum MotionMode {
 
 namespace esphome {
 namespace dfrobot_c4001 {
+
+class LD2420Listener {
+ public:
+  virtual void on_presence(bool presence){};
+  virtual void on_distance(float distance){};
+  virtual void on_speed(float speed){};
+};
+
 
 /**
  * @brief Main component for the DFRobot C4001 device.
