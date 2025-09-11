@@ -187,6 +187,13 @@ void c4001Component::get_data() {
     }
     ESP_LOGD(TAG, "motion = %d  speed %.2f distance = %.2f", data.exist, data.speed, data.distance);
   }
+  for (auto &listener : this->listeners_) {
+    listener->on_presence(exist_);
+  }
+  for (auto &listener : this->listeners_) {
+    listener->on_distance(distance_);
+    listener->on_speed(speed_);
+  }
 }
 
 /**
@@ -735,27 +742,6 @@ void c4001Component::set_micro_switch_state(bool state) {
   ESP_LOGD("dfrobot_c4001", "Setting micro switch to %s", state ? "ON" : "OFF");
 }
 
-/**
- * publish_exist / publish_speed / publish_distance
- * Publish measured values to the corresponding Home Assistant entities if configured.
- */
-void c4001Component::publish_exist() {
-  if (exist_sensor_) {
-    exist_sensor_->publish_state(exist_ ? true : false);
-  }
-}
-
-void c4001Component::publish_speed() {
-  if (speed_sensor_) {
-    speed_sensor_->publish_state(speed_);
-  }
-}
-
-void c4001Component::publish_distance() {
-  if (distance_sensor_) {
-    distance_sensor_->publish_state(distance_);
-  }
-}
 
 }  // namespace dfrobot_c4001
 }  // namespace esphome

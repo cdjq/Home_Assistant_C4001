@@ -26,14 +26,10 @@ CONFIG_SCHEMA = cv.All(
 
 
 async def to_code(config):
-    bin_component = await cg.get_variable(config[CONF_C4001_ID])
-    
     c4001_binary_sensor = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(c4001_binary_sensor, config)
-    cg.add(c4001_binary_sensor.set_parent(bin_component))
-    
     if CONF_MOTION_BIN in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_MOTION_BIN])
-        #await cg.register_parented(sens, config[CONF_C4001_ID])
-        cg.add(sens.publish_state(False))
-        cg.add(bin_component.set_exist_sensor(sens))
+        cg.add(c4001_binary_sensor.set_presence_sensor(sens))
+    c4001_component = await cg.get_variable(config[CONF_C4001_ID])
+    cg.add(c4001_component.register_listener(c4001_binary_sensor))

@@ -62,7 +62,7 @@ enum MotionMode {
 namespace esphome {
 namespace dfrobot_c4001 {
 
-class LD2420Listener {
+class c4001Listener {
  public:
   virtual void on_presence(bool presence){};
   virtual void on_distance(float distance){};
@@ -144,17 +144,14 @@ class c4001Component : public Component, public uart::UARTDevice {
   /** Operating mode setter (expects "motion" or "speed") */
   void set_operating_mode(const std::string &state);
 
-  /** Example setters (kept for compatibility / examples) */
-  void set_foo(bool foo) { foo_ = foo; }
-  void set_bar(const std::string &bar) { bar_ = bar; }
-  void set_baz(int baz) { baz_ = baz; }
-
   /** Refresh numbers and device-derived values */
   void update_config_param();
 
   /** Read and parse incoming UART data according to current mode */
   void get_data();
 
+  void register_listener(c4001Listener *listener) { this->listeners_.push_back(listener); }
+  
 #ifdef USE_NUMBER
   /** Setters for Number child entities (Home Assistant number entities) */
   void set_min_range_number(number::Number *number) { this->min_range_number_ = number; }
@@ -176,12 +173,12 @@ class c4001Component : public Component, public uart::UARTDevice {
 #endif
 
 #ifdef USE_SENSOR
-  void set_speed_sensor(sensor::Sensor *speed_sensor) { speed_sensor_ = speed_sensor; }
-  void set_distance_sensor(sensor::Sensor *distance_sensor) { distance_sensor_ = distance_sensor; }
+  //void set_speed_sensor(sensor::Sensor *speed_sensor) { speed_sensor_ = speed_sensor; }
+  //void set_distance_sensor(sensor::Sensor *distance_sensor) { distance_sensor_ = distance_sensor; }
 #endif
 
 #ifdef USE_BINARY_SENSOR
-  void set_exist_sensor(binary_sensor::BinarySensor *exist_sensor) { exist_sensor_ = exist_sensor; }
+  //void set_exist_sensor(binary_sensor::BinarySensor *exist_sensor) { exist_sensor_ = exist_sensor; }
 #endif
 
  protected:
@@ -231,25 +228,23 @@ class c4001Component : public Component, public uart::UARTDevice {
   float speed_{0.0f};
   float distance_{0.0f};
 #ifdef USE_SENSOR
-  sensor::Sensor *speed_sensor_{nullptr};
-  sensor::Sensor *distance_sensor_{nullptr};
+  //sensor::Sensor *speed_sensor_{nullptr};
+  //sensor::Sensor *distance_sensor_{nullptr};
 #endif
 
   /** Presence flag parsed from device output */
   bool exist_{false};
 #ifdef USE_BINARY_SENSOR
-  binary_sensor::BinarySensor *exist_sensor_{nullptr};
+  //binary_sensor::BinarySensor *exist_sensor_{nullptr};
 #endif
 
   /** Timing and internal helpers */
   uint32_t update_interval_{1000}; ///< default update interval (ms)
   uint32_t last_update_{0};
   uint8_t test_value_{0}; ///< test value (0-255)
+  
+  std::vector<c4001Listener *> listeners_{};
 
-  /** Misc original members kept for compatibility */
-  bool foo_{false};
-  std::string bar_;
-  int baz_{0};
 };
 
 }  // namespace dfrobot_c4001

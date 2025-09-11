@@ -35,20 +35,18 @@ CONFIG_SCHEMA = cv.Schema({
 
 
 async def to_code(config):
-    sensor_component = await cg.get_variable(config[CONF_C4001_ID])
-
     c4001_sensor = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(c4001_sensor, config)
-    cg.add(c4001_sensor.set_parent(sensor_component))
 
     if CONF_SPEED in config:
         sens_conf = config[CONF_SPEED]
         sens = await sensor.new_sensor(sens_conf)
-        #await cg.register_parented(sens, config[CONF_C4001_ID])
-        cg.add(sensor_component.set_speed_sensor(sens))
+        cg.add(c4001_sensor.set_speed_sensor(sens))
 
     if CONF_DISTANCE in config:
         sens_conf = config[CONF_DISTANCE]
         sens = await sensor.new_sensor(sens_conf)
-        #await cg.register_parented(sens, config[CONF_C4001_ID])
-        cg.add(sensor_component.set_distance_sensor(sens))
+        cg.add(c4001_sensor.set_distance_sensor(sens))
+        
+    c4001_component = await cg.get_variable(config[CONF_C4001_ID])
+    cg.add(c4001_component.register_listener(c4001_sensor))
