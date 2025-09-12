@@ -21,22 +21,24 @@
 #endif
 
 /** @brief Range result structure (min/max detection range). */
-typedef struct RangeResult {
+struct RangeResult {
   float min;
   float max;
-} sRange_t;
-
+};
+using SRange = RangeResult;
 /** @brief Sensitivity result structure (keep and trigger sensitivity). */
-typedef struct SensitivityResult {
+struct SensitivityResult {
   int keep;
   int trig;
-} sSensitivity_t;
+};
+using SenResult = SensitivityResult;
 
 /** @brief Delay result structure (confirm and disappear delays in seconds). */
-typedef struct DelayResult {
+struct DelayResult {
   float confirm;
   float disappear;
-} sDelays_t;
+};
+using DelResult = DelayResult;
 
 /**
  * @brief Motion data parsed from $DFDMD lines.
@@ -45,30 +47,26 @@ typedef struct DelayResult {
  * @param speed    measured speed (m/s)
  * @param valid    true if parsed successfully
  */
-typedef struct motionData {
+struct MotionData {
   int exist;       ///< presence flag (0/1)
   float distance;  ///< distance in meters
   float speed;     ///< speed in m/s
   bool valid;      ///< parsing result flag
-} sMontionData_t;
+};
+using MotData = MotionData;
 
 /** @brief Running mode of the device. */
-enum MotionMode {
-  MODE_UNKNOWN = -1,
-  MODE_MOTION = 0,
-  MODE_SPEED = 1
-};
+enum MotionMode { MODE_UNKNOWN = -1, MODE_MOTION = 0, MODE_SPEED = 1 };
 
 namespace esphome {
 namespace dfrobot_c4001 {
 
-class c4001Listener {
+class C4001Listener {
  public:
   virtual void on_presence(bool presence){};
   virtual void on_distance(float distance){};
   virtual void on_speed(float speed){};
 };
-
 
 /**
  * @brief Main component for the DFRobot C4001 device.
@@ -76,9 +74,9 @@ class c4001Listener {
  * This class handles UART communication, parsing, and publishing to
  * Home Assistant via child components (sensors, binary sensors, numbers, switches).
  */
-class c4001Component : public Component, public uart::UARTDevice {
+class C4001Component : public Component, public uart::UARTDevice {
  public:
-  explicit c4001Component(uart::UARTComponent *parent = nullptr) : uart::UARTDevice(parent) {}
+  explicit C4001Component(uart::UARTComponent *parent = nullptr) : uart::UARTDevice(parent) {}
 
   /** Lifecycle hooks */
   void setup() override;
@@ -111,13 +109,13 @@ class c4001Component : public Component, public uart::UARTDevice {
   void send_cmd_with_param(const char *cmd);
 
   /** Sensor control helpers */
-  bool sensorStop(void);
-  void saveConfig(void);
-  void sensorStart(void);
+  bool sensor_stop();
+  void save_config();
+  void sensor_start();
 
   /** Query helpers for device settings */
-  float getRangeTrig();
-  sRange_t getRange();
+  float get_trig_uart();
+  SRange get_range_uart();
 
   float get_min_range() const { return min_range_; }
   float get_max_range() const { return max_range_; }
@@ -126,20 +124,20 @@ class c4001Component : public Component, public uart::UARTDevice {
   /** Sensitivity interface */
   void set_keep_sensitivity(int value);
   void set_trig_sensitivity(int value);
-  sSensitivity_t getSensitivity();
+  SenResult get_sensitivity_uart();
 
   /** Delay interface */
   void set_confirm_delay(float value);
   void set_disappear_delay(float value);
-  sDelays_t getDelays();
+  DelResult get_delay_uart();
 
   /** Threshold factor interface */
   void set_threshold_factor(int value);
-  int getThreshold();
+  int get_threshold_uart();
 
   /** Micro-switch control */
   void set_micro_switch_state(bool state);
-  int getMicroSwitch();
+  int get_micro_uart();
 
   /** Operating mode setter (expects "motion" or "speed") */
   void set_operating_mode(const std::string &state);
@@ -150,8 +148,7 @@ class c4001Component : public Component, public uart::UARTDevice {
   /** Read and parse incoming UART data according to current mode */
   void get_data();
 
-  void register_listener(c4001Listener *listener) { this->listeners_.push_back(listener); }
-  
+  void register_listener(C4001Listener *listener) { this->listeners_.push_back(listener); }
 #ifdef USE_NUMBER
   /** Setters for Number child entities (Home Assistant number entities) */
   void set_min_range_number(number::Number *number) { this->min_range_number_ = number; }
@@ -173,12 +170,12 @@ class c4001Component : public Component, public uart::UARTDevice {
 #endif
 
 #ifdef USE_SENSOR
-  //void set_speed_sensor(sensor::Sensor *speed_sensor) { speed_sensor_ = speed_sensor; }
-  //void set_distance_sensor(sensor::Sensor *distance_sensor) { distance_sensor_ = distance_sensor; }
+    // void set_speed_sensor(sensor::Sensor *speed_sensor) { speed_sensor_ = speed_sensor; }
+    // void set_distance_sensor(sensor::Sensor *distance_sensor) { distance_sensor_ = distance_sensor; }
 #endif
 
 #ifdef USE_BINARY_SENSOR
-  //void set_exist_sensor(binary_sensor::BinarySensor *exist_sensor) { exist_sensor_ = exist_sensor; }
+    // void set_exist_sensor(binary_sensor::BinarySensor *exist_sensor) { exist_sensor_ = exist_sensor; }
 #endif
 
  protected:
@@ -186,20 +183,20 @@ class c4001Component : public Component, public uart::UARTDevice {
   // size_t uart_read_raw(char *buf, size_t bufsize, uint32_t timeout_ms = 200);
 
   /** Detection range defaults (meters) */
-  float min_range_{0.6f};    ///< default minimum detection range
-  float max_range_{6.0f};    ///< default maximum detection range
-  float trig_range_{6.0f};   ///< default trigger range
+  float min_range_{0.6f};   ///< default minimum detection range
+  float max_range_{6.0f};   ///< default maximum detection range
+  float trig_range_{6.0f};  ///< default trigger range
 
   /** Sensitivity defaults (unitless, device specific scale) */
   int keep_sensitivity_{7};  ///< default keep sensitivity
   int trig_sensitivity_{7};  ///< default trigger sensitivity
 
   /** Delay defaults (seconds) */
-  float confirm_delay_{0.5f};   ///< default confirmation delay (s)
-  float disappear_delay_{15.0f};///< default disappearance delay (s)
+  float confirm_delay_{0.5f};     ///< default confirmation delay (s)
+  float disappear_delay_{15.0f};  ///< default disappearance delay (s)
 
   /** Threshold factor default */
-  int threshold_factor_{5}; ///< default threshold factor
+  int threshold_factor_{5};  ///< default threshold factor
 
 #ifdef USE_NUMBER
   number::Number *min_range_number_{nullptr};
@@ -228,23 +225,22 @@ class c4001Component : public Component, public uart::UARTDevice {
   float speed_{0.0f};
   float distance_{0.0f};
 #ifdef USE_SENSOR
-  //sensor::Sensor *speed_sensor_{nullptr};
-  //sensor::Sensor *distance_sensor_{nullptr};
+  // sensor::Sensor *speed_sensor_{nullptr};
+  // sensor::Sensor *distance_sensor_{nullptr};
 #endif
 
   /** Presence flag parsed from device output */
   bool exist_{false};
 #ifdef USE_BINARY_SENSOR
-  //binary_sensor::BinarySensor *exist_sensor_{nullptr};
+  // binary_sensor::BinarySensor *exist_sensor_{nullptr};
 #endif
 
   /** Timing and internal helpers */
-  uint32_t update_interval_{1000}; ///< default update interval (ms)
+  uint32_t update_interval_{1000};  ///< default update interval (ms)
   uint32_t last_update_{0};
-  uint8_t test_value_{0}; ///< test value (0-255)
-  
-  std::vector<c4001Listener *> listeners_{};
 
+  uint8_t test_value_{0};  ///< test value (0-255)
+  std::vector<C4001Listener *> listeners_{};
 };
 
 }  // namespace dfrobot_c4001

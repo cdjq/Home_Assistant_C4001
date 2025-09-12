@@ -2,27 +2,24 @@
 #include "esphome/core/log.h"
 #include <string>
 #include <cerrno>
-#include <stdbool.h>
 
 namespace esphome {
 namespace dfrobot_c4001 {
 
-static const char *TAG = "dfrobot_c4001";
+static const char *const TAG = "dfrobot_c4001";
 
 /**
  * setup
  * Called once when the component is initialized.
  * We call update_config_param() to load device configuration and publish initial values.
  */
-void c4001Component::setup() {
-  update_config_param();
-}
+void C4001Component::setup() { update_config_param(); }
 
 /**
  * print_config
  * Print current configuration values to the log for debugging.
  */
-void c4001Component::print_config() {
+void C4001Component::print_config() {
   ESP_LOGD(TAG, "min_range_: %.1f m", min_range_);
   ESP_LOGD(TAG, "max_range_: %.1f m", max_range_);
   ESP_LOGD(TAG, "trig_range_: %.1f m", trig_range_);
@@ -40,10 +37,10 @@ void c4001Component::print_config() {
  * Main periodic loop called frequently by ESPHome.
  * We call get_data() every 1000 ms to read and parse UART data.
  */
-void c4001Component::loop() {
+void C4001Component::loop() {
   // Perform periodic tasks here
-  static unsigned long last_time = 0;
-  unsigned long now = millis();
+  static uint32_t last_time = 0;
+  uint32_t now = millis();
   if (now - last_time >= 1000) {  // Execute every 1000ms
     last_time = now;
     get_data();
@@ -59,28 +56,34 @@ void c4001Component::loop() {
  */
 int parse_dfhpd(const std::string &line) {
   // Check if contains $DFHPD
-  if (line.find("$DFHPD") == std::string::npos) return -1;
+  if (line.find("$DFHPD") == std::string::npos)
+    return -1;
 
   // Find first comma
   size_t pos1 = line.find(',');
-  if (pos1 == std::string::npos) return -1;
+  if (pos1 == std::string::npos)
+    return -1;
 
   // Find second comma
   size_t pos2 = line.find(',', pos1 + 1);
-  if (pos2 == std::string::npos) return -1;
+  if (pos2 == std::string::npos)
+    return -1;
 
   // Extract first field
   std::string param_str = line.substr(pos1 + 1, pos2 - pos1 - 1);
 
   // Remove surrounding spaces
-  param_str.erase(0, param_str.find_first_not_of(" "));
-  param_str.erase(param_str.find_last_not_of(" ") + 1);
+  param_str.erase(0, param_str.find_first_not_of(' '));
+  param_str.erase(param_str.find_last_not_of(' ') + 1);
 
-  if (param_str.empty()) return -1;
+  if (param_str.empty())
+    return -1;
 
   // Manually check for 0 or 1
-  if (param_str == "0") return 0;
-  if (param_str == "1") return 1;
+  if (param_str == "0")
+    return 0;
+  if (param_str == "1")
+    return 1;
   return -1;
 }
 
@@ -91,12 +94,12 @@ int parse_dfhpd(const std::string &line) {
  *  - distance (tokens[3], meters)
  *  - speed (tokens[4], m/s)
  *
- * Returns a sMontionData_t with valid=true on success.
+ * Returns a MotData with valid=true on success.
  *
  * Example: "$DFDMD,1,1,4.885,-0.464,346, , *"
  */
-sMontionData_t parse_dfdmd(const std::string &line) {
-  sMontionData_t result{0, 0.0f, 0.0f, false};
+MotData parse_dfdmd(const std::string &line) {
+  MotData result{0, 0.0f, 0.0f, false};
 
   // Ensure this is a DFDMD line
   if (line.find("$DFDMD") == std::string::npos) {
@@ -121,14 +124,16 @@ sMontionData_t parse_dfdmd(const std::string &line) {
 
   // Safe conversion lambdas to avoid exceptions (embedded builds typically disable exceptions)
   auto safe_stoi = [](const std::string &s, int &out) -> bool {
-    if (s.empty()) return false;
+    if (s.empty())
+      return false;
     char *endptr;
     out = strtol(s.c_str(), &endptr, 10);
     return (*endptr == '\0');
   };
 
   auto safe_stof = [](const std::string &s, float &out) -> bool {
-    if (s.empty()) return false;
+    if (s.empty())
+      return false;
     char *endptr;
     out = strtof(s.c_str(), &endptr);
     return (*endptr == '\0');
@@ -138,9 +143,7 @@ sMontionData_t parse_dfdmd(const std::string &line) {
   float dist_tmp, speed_tmp;
 
   // Parse tokens[1] -> exist, tokens[3] -> distance, tokens[4] -> speed
-  if (safe_stoi(tokens[1], exist_tmp) &&
-      safe_stof(tokens[3], dist_tmp) &&
-      safe_stof(tokens[4], speed_tmp)) {
+  if (safe_stoi(tokens[1], exist_tmp) && safe_stof(tokens[3], dist_tmp) && safe_stof(tokens[4], speed_tmp)) {
     result.exist = exist_tmp;
     result.distance = dist_tmp;
     result.speed = speed_tmp;
@@ -158,11 +161,11 @@ sMontionData_t parse_dfdmd(const std::string &line) {
  *
  * After parsing, update exist_, speed_, distance_ members.
  */
-void c4001Component::get_data() {
-  sMontionData_t data;
+void C4001Component::get_data() {
+  MotData data;
   if (run_mode_ == MODE_MOTION) {
     char buf[50];
-    int len = uart_read_raw(buf, sizeof(buf) - 1, 100); // Read UART data
+    int len = uart_read_raw(buf, sizeof(buf) - 1, 100);  // Read UART data
     if (len <= 0) {
       ESP_LOGW(TAG, "No data received from UART");
     }
@@ -175,7 +178,7 @@ void c4001Component::get_data() {
   } else if (run_mode_ == MODE_SPEED) {
     uart_clear_buffer();  // Clear buffer first to avoid stale data
     char buf[50];
-    int len = uart_read_raw(buf, sizeof(buf) - 1, 100); // Read UART data
+    int len = uart_read_raw(buf, sizeof(buf) - 1, 100);  // Read UART data
     if (len <= 0) {
       ESP_LOGW(TAG, "No data received from UART");
     }
@@ -201,23 +204,23 @@ void c4001Component::get_data() {
  * Query device settings and update all configured number entities and other state.
  * This is typically called on setup or when settings change.
  */
-void c4001Component::update_config_param() {
-  exist_ = 0;
+void C4001Component::update_config_param() {
+  exist_ = false;
   speed_ = 0.0;
   distance_ = 0.0;
   int mode = get_run_mode();
   run_mode_ = mode;
 
   // Temporarily stop sensor while fetching settings
-  sensorStop();
+  sensor_stop();
 
   // Read settings from device
-  int threshold = getThreshold();
-  int trig = getRangeTrig();
-  sRange_t range = getRange();
-  sDelays_t delays = getDelays();
-  sSensitivity_t sensitivity = getSensitivity();
-  int micro = getMicroSwitch();
+  int threshold = get_threshold_uart();
+  int trig = get_trig_uart();
+  SRange range = get_range_uart();
+  DelResult delays = get_delay_uart();
+  SenResult sensitivity = get_sensitivity_uart();
+  int micro = get_micro_uart();
 
   // Update internal members with values from device
   min_range_ = range.min;
@@ -231,7 +234,7 @@ void c4001Component::update_config_param() {
   micro_motion_ = micro;
 
   // Restart sensor after configuration
-  sensorStart();
+  sensor_start();
 
   // Publish the retrieved values to Home Assistant number entities if they exist
   if (min_range_number_ != nullptr) {
@@ -304,7 +307,7 @@ void c4001Component::update_config_param() {
  * Drain and discard any pending bytes from the UART RX buffer.
  * Useful to ensure subsequent read returns fresh data.
  */
-void c4001Component::uart_clear_buffer() {
+void C4001Component::uart_clear_buffer() {
   uint8_t tmp[64];  // Temporary buffer
   while (this->available() > 0) {
     size_t toread = std::min(static_cast<size_t>(this->available()), sizeof(tmp));
@@ -320,8 +323,9 @@ void c4001Component::uart_clear_buffer() {
  *
  * Note: bufsize should be >= 2 (we reserve one byte for terminating NUL).
  */
-size_t c4001Component::uart_read_raw(char *buf, size_t bufsize, uint32_t timeout_ms) {
-  if (!buf || bufsize < 2) return 0;
+size_t C4001Component::uart_read_raw(char *buf, size_t bufsize, uint32_t timeout_ms) {
+  if (!buf || bufsize < 2)
+    return 0;
   size_t idx = 0;
   uint32_t start = millis();
   buf[0] = '\0';
@@ -331,7 +335,8 @@ size_t c4001Component::uart_read_raw(char *buf, size_t bufsize, uint32_t timeout
       size_t toread = std::min(avail, bufsize - 1 - idx);
       this->read_array(reinterpret_cast<uint8_t *>(buf + idx), toread);
       idx += toread;
-      if (idx >= bufsize - 1) break;
+      if (idx >= bufsize - 1)
+        break;
       // Continue reading until timeout or buffer full
       continue;
     }
@@ -346,45 +351,37 @@ size_t c4001Component::uart_read_raw(char *buf, size_t bufsize, uint32_t timeout
  * str_match
  * Helper to check whether 'pattern' exists inside 'text'.
  */
-bool str_match(const std::string &text, const std::string &pattern) {
-  return text.find(pattern) != std::string::npos;
-}
+bool str_match(const std::string &text, const std::string &pattern) { return text.find(pattern) != std::string::npos; }
 
 /**
- * sensorStop
+ * sensor_stop
  * Send a stop command to the device and check the response.
  * Returns true if device indicates it is already stopped.
  */
-bool c4001Component::sensorStop(void) {
-  uint8_t len = 0;
+bool C4001Component::sensor_stop() {
   uart_clear_buffer();  // Clear buffer
   // Send stop command
-  const char *cmd = "sensorStop\r\n";
+  const char *cmd = "sensor_stop\r\n";
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
   char buf[50];
-  size_t n = uart_read_raw(buf, sizeof(buf), 200);
-  if (str_match(buf, "sensor stopped already")) {
-    // Match successful
-    return true;
-  }
-  return false;
+  uart_read_raw(buf, sizeof(buf), 200);
+  return str_match(buf, "sensor stopped already");
 }
-
 /**
- * sensorStart
+ * sensor_start
  * Send a start command to the device.
  */
-void c4001Component::sensorStart(void) {
-  const char *cmd = "sensorStart\r\n";
+void C4001Component::sensor_start() {
+  const char *cmd = "sensor_start\r\n";
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
 }
 
 /**
- * saveConfig
- * Send saveConfig command to persist device configuration.
+ * save_config
+ * Send save_config command to persist device configuration.
  */
-void c4001Component::saveConfig(void) {
-  const char *cmd = "saveConfig\r\n";
+void C4001Component::save_config() {
+  const char *cmd = "save_config\r\n";
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
 }
 
@@ -395,28 +392,32 @@ void c4001Component::saveConfig(void) {
  *
  * Example: buf contains "... Response: 1.2, 3.4 ..." -> out1=1.2 out2=3.4 -> returns 2
  */
-int extract_two_numbers_after_keyword(const std::string &buf,
-                                      const std::string &keyword,
-                                      float *out1, float *out2) {
-  if (buf.empty() || keyword.empty()) return 0;
+int extract_two_numbers_after_keyword(const std::string &buf, const std::string &keyword, float *out1, float *out2) {
+  if (buf.empty() || keyword.empty())
+    return 0;
 
   const char *p = strstr(buf.c_str(), keyword.c_str());
-  if (!p) return 0;
+  if (!p)
+    return 0;
 
   p += keyword.size();
 
-  while (*p == ' ' || *p == '\t' || *p == ':' || *p == '=') p++;
+  while (*p == ' ' || *p == '\t' || *p == ':' || *p == '=')
+    p++;
 
   errno = 0;
   char *endptr = nullptr;
 
   // First number
   double v1 = strtod(p, &endptr);
-  if (p == endptr || errno == ERANGE) return 0;
-  if (out1) *out1 = floorf(static_cast<float>(v1) * 10.0f + 0.5f) / 10.0f;
+  if (p == endptr || errno == ERANGE)
+    return 0;
+  if (out1)
+    *out1 = floorf(static_cast<float>(v1) * 10.0f + 0.5f) / 10.0f;
 
   p = endptr;
-  while (*p == ' ' || *p == '\t' || *p == ',') p++;
+  while (*p == ' ' || *p == '\t' || *p == ',')
+    p++;
 
   if (*p == '\0') {
     return 1;  // Only one parameter parsed
@@ -425,8 +426,10 @@ int extract_two_numbers_after_keyword(const std::string &buf,
   // Second number
   errno = 0;
   double v2 = strtod(p, &endptr);
-  if (p == endptr || errno == ERANGE) return 1;
-  if (out2) *out2 = floorf(static_cast<float>(v2) * 10.0f + 0.5f) / 10.0f;
+  if (p == endptr || errno == ERANGE)
+    return 1;
+  if (out2)
+    *out2 = floorf(static_cast<float>(v2) * 10.0f + 0.5f) / 10.0f;
 
   return 2;
 }
@@ -448,16 +451,16 @@ MotionMode parse_mode(const std::string &line) {
  * Read a single UART line and use parse_mode() to determine the current run mode.
  * Returns: 1 for speed, 0 for motion, -1 for unknown/error.
  */
-int c4001Component::get_run_mode() {
+int C4001Component::get_run_mode() {
   char buf[100];
-  uart_clear_buffer();  // Clear buffer
-  int len = uart_read_raw(buf, sizeof(buf) - 1, 400); // Read UART data
+  uart_clear_buffer();                                 // Clear buffer
+  int len = uart_read_raw(buf, sizeof(buf) - 1, 400);  // Read UART data
   if (len <= 0) {
     ESP_LOGW(TAG, "No data received from UART");
-    return -1; // Unknown mode
+    return -1;  // Unknown mode
   }
 
-  buf[len] = 0; // Ensure null-terminated string
+  buf[len] = 0;  // Ensure null-terminated string
 
   std::string line(buf);
   ESP_LOGD(TAG, "UART line: %s", line.c_str());
@@ -468,53 +471,53 @@ int c4001Component::get_run_mode() {
   switch (mode) {
     case MODE_SPEED:
       ESP_LOGD(TAG, "Detected speed mode");
-      return 1; // Return speed
+      return 1;  // Return speed
     case MODE_MOTION:
       ESP_LOGD(TAG, "Detected motion mode");
-      return 0; // Return motion
+      return 0;  // Return motion
     default:
       ESP_LOGW(TAG, "Unknown mode");
-      return -1; // Unknown
+      return -1;  // Unknown
   }
 }
 
 /**
- * getSensitivity
- * Query device for sensitivity settings and return them in sSensitivity_t.
+ * get_sensitivity_uart
+ * Query device for sensitivity settings and return them in SenResult.
  */
-sSensitivity_t c4001Component::getSensitivity() {
-  sSensitivity_t result{0,0};
-  float val1=0.0, val2=0.0;
-  const char *cmd = "getSensitivity\r\n";
+SenResult C4001Component::get_sensitivity_uart() {
+  SenResult result{0, 0};
+  float val1 = 0.0, val2 = 0.0;
+  const char *cmd = "get_sensitivity_uart\r\n";
   char buf[100];
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
   uart_read_raw(buf, sizeof(buf), 100);
   int n = extract_two_numbers_after_keyword(buf, "Response", &val1, &val2);
   ESP_LOGD(TAG, "sensitivity_: %f %f", val1, val2);
 
-  if(n >= 1){
-    result.keep = (int)val1;
+  if (n >= 1) {
+    result.keep = (int) val1;
   }
-  if(n >= 2){
-    result.trig = (int)val2;
+  if (n >= 2) {
+    result.trig = (int) val2;
   }
   ESP_LOGD(TAG, "sensitivity_: %d %d", result.keep, result.trig);
   return result;
 }
 
 /**
- * getRangeTrig
+ * get_trig_uart
  * Query device for trigger range value.
  */
-float c4001Component::getRangeTrig() {
-  float val1=0.0, val2=0.0;
+float C4001Component::get_trig_uart() {
+  float val1 = 0.0, val2 = 0.0;
   float result = 0.0f;
   const char *cmd = "getTrigRange\r\n";
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
   char buf[100];
   uart_read_raw(buf, sizeof(buf), 100);
   int n = extract_two_numbers_after_keyword(buf, "Response", &val1, &val2);
-  if(n >= 1){
+  if (n >= 1) {
     result = val1;
   }
   ESP_LOGD(TAG, "trig range: %f", result);
@@ -522,79 +525,79 @@ float c4001Component::getRangeTrig() {
 }
 
 /**
- * getRange
+ * get_range_uart
  * Query device for min/max detection range.
  */
-sRange_t c4001Component::getRange() {
-  sRange_t range{0,0};
+SRange C4001Component::get_range_uart() {
+  SRange range{0, 0};
   float val1 = 0.0f, val2 = 0.0f;
-  const char *cmd = "getRange\r\n";
+  const char *cmd = "get_range_uart\r\n";
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
   char buf[100];
   uart_read_raw(buf, sizeof(buf), 100);
   int n = extract_two_numbers_after_keyword(buf, "Response", &val1, &val2);
-  if(n >= 1){
+  if (n >= 1) {
     range.min = val1;
   }
-  if(n >= 2){
+  if (n >= 2) {
     range.max = val2;
   }
   return range;
 }
 
 /**
- * getDelays
+ * get_delay_uart
  * Query device for confirm and disappear delays.
  */
-sDelays_t c4001Component::getDelays() {
-  sDelays_t result{0,0};
-  float val1=0.0, val2=0.0;
+DelResult C4001Component::get_delay_uart() {
+  DelResult result{0, 0};
+  float val1 = 0.0, val2 = 0.0;
   const char *cmd = "getLatency\r\n";
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
   char buf[100];
   uart_read_raw(buf, sizeof(buf), 100);
   int n = extract_two_numbers_after_keyword(buf, "Response", &val1, &val2);
-  if(n >= 1){
+  if (n >= 1) {
     result.confirm = val1;
   }
-  if(n >= 2){
+  if (n >= 2) {
     result.disappear = val2;
   }
   return result;
 }
 
 /**
- * getThreshold
+ * get_threshold_uart
  * Query device for threshold factor (integer).
  */
-int c4001Component::getThreshold() {
-  float val1=0.0, val2=0.0;
+int C4001Component::get_threshold_uart() {
+  float val1 = 0.0, val2 = 0.0;
   int result = 0.0f;
   const char *cmd = "getThrFactor\r\n";
   char buf[100];
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
   uart_read_raw(buf, sizeof(buf), 100);
   int n = extract_two_numbers_after_keyword(buf, "Response", &val1, &val2);
-  if(n >= 1){
-    result = (int)val1;
+  if (n >= 1) {
+    result = (int) val1;
   }
   return result;
 }
 
 /**
- * getMicroSwitch
+ * get_micro_uart
  * Query device for micro-motion (microswitch) state.
  */
-int c4001Component::getMicroSwitch() {
-  float val1=0.0, val2=0.0;
+int C4001Component::get_micro_uart() {
+  float val1 = 0.0, val2 = 0.0;
   int result = 0.0f;
   const char *cmd = "getMicroMotion\r\n";
   char buf[100];
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
   uart_read_raw(buf, sizeof(buf), 100);
   int n = extract_two_numbers_after_keyword(buf, "Response", &val1, &val2);
-  if(n >= 1){
-    result = (int)val1;
+  if (n >= 1) {
+    result = (int) val1;
   }
   return result;
 }
@@ -605,17 +608,17 @@ int c4001Component::getMicroSwitch() {
  * This will stop the sensor, write the command, attempt a read to clear the response,
  * save config and then restart the sensor.
  */
-void c4001Component::send_cmd_with_param(const char *cmd) {
-  sensorStop();
+void C4001Component::send_cmd_with_param(const char *cmd) {
+  sensor_stop();
 
   // Send command
   this->write_array(reinterpret_cast<const uint8_t *>(cmd), strlen(cmd));
 
   // Read data (just to clear buffer)
   char buf[100] = {0};
-  size_t n = uart_read_raw(buf, sizeof(buf), 100);
-  saveConfig();
-  sensorStart();
+  uart_read_raw(buf, sizeof(buf), 100);
+  save_config();
+  sensor_start();
 }
 
 /**
@@ -623,7 +626,7 @@ void c4001Component::send_cmd_with_param(const char *cmd) {
  * Setter functions that update internal state and send corresponding device commands.
  * Each uses send_cmd_with_param() to perform the command round trip.
  */
-void c4001Component::set_min_range(float value) {
+void C4001Component::set_min_range(float value) {
   if (value > max_range_) {
     ESP_LOGW(TAG, "Min range %.1f is greater than current max range %.1f, ignoring", value, max_range_);
     return;
@@ -635,7 +638,7 @@ void c4001Component::set_min_range(float value) {
   send_cmd_with_param(full_cmd);
 }
 
-void c4001Component::set_max_range(float value) {
+void C4001Component::set_max_range(float value) {
   if (value < min_range_) {
     ESP_LOGW(TAG, "Max range %.1f is less than current min range %.1f, ignoring", value, min_range_);
     return;
@@ -647,7 +650,7 @@ void c4001Component::set_max_range(float value) {
   send_cmd_with_param(full_cmd);
 }
 
-void c4001Component::set_trig_range(float value) {
+void C4001Component::set_trig_range(float value) {
   trig_range_ = value;
   ESP_LOGD(TAG, "Trig range set to %.1f", value);
   const char *cmd = "setTrigRange";
@@ -657,7 +660,7 @@ void c4001Component::set_trig_range(float value) {
 }
 
 // Set keep sensitivity
-void c4001Component::set_keep_sensitivity(int value) {
+void C4001Component::set_keep_sensitivity(int value) {
   keep_sensitivity_ = value;
   const char *cmd = "setSensitivity";
   char full_cmd[64];
@@ -667,7 +670,7 @@ void c4001Component::set_keep_sensitivity(int value) {
 }
 
 // Set trigger sensitivity
-void c4001Component::set_trig_sensitivity(int value) {
+void C4001Component::set_trig_sensitivity(int value) {
   trig_sensitivity_ = value;
   const char *cmd = "setSensitivity";
   char full_cmd[64];
@@ -678,7 +681,7 @@ void c4001Component::set_trig_sensitivity(int value) {
 }
 
 // Set confirmation delay (in seconds)
-void c4001Component::set_confirm_delay(float value) {
+void C4001Component::set_confirm_delay(float value) {
   confirm_delay_ = value;
   const char *cmd = "setLatency";
   char full_cmd[64];
@@ -688,7 +691,7 @@ void c4001Component::set_confirm_delay(float value) {
 }
 
 // Set disappearance delay (in seconds)
-void c4001Component::set_disappear_delay(float value) {
+void C4001Component::set_disappear_delay(float value) {
   disappear_delay_ = value;
   const char *cmd = "setLatency";
   char full_cmd[64];
@@ -698,7 +701,7 @@ void c4001Component::set_disappear_delay(float value) {
 }
 
 // Set threshold factor
-void c4001Component::set_threshold_factor(int value) {
+void C4001Component::set_threshold_factor(int value) {
   threshold_factor_ = value;
   const char *cmd = "setThrFactor";
   char full_cmd[64];
@@ -712,13 +715,13 @@ void c4001Component::set_threshold_factor(int value) {
  * Convert a string ("motion" or "speed") into the device run-mode and send command.
  * After changing mode, re-read configuration via update_config_param().
  */
-void c4001Component::set_operating_mode(const std::string &state) {
+void C4001Component::set_operating_mode(const std::string &state) {
   int value = (state == "motion") ? 0 : 1;
   const char *cmd = "setRunApp";
   char full_cmd[64];
   snprintf(full_cmd, sizeof(full_cmd), "%s %d\r\n", cmd, value);
   send_cmd_with_param(full_cmd);
-  if(value != run_mode_) {
+  if (value != run_mode_) {
     update_config_param();
     run_mode_ = value;
   }
@@ -730,7 +733,7 @@ void c4001Component::set_operating_mode(const std::string &state) {
  * set_micro_switch_state
  * Toggle micro-motion hardware setting and send command to device.
  */
-void c4001Component::set_micro_switch_state(bool state) {
+void C4001Component::set_micro_switch_state(bool state) {
   // Implement hardware control logic here
   const char *cmd = "setMicroMotion";
   int value;
@@ -741,7 +744,6 @@ void c4001Component::set_micro_switch_state(bool state) {
   send_cmd_with_param(full_cmd);
   ESP_LOGD("dfrobot_c4001", "Setting micro switch to %s", state ? "ON" : "OFF");
 }
-
 
 }  // namespace dfrobot_c4001
 }  // namespace esphome
